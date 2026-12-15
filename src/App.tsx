@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Route, Routes, Navigate } from "react-router-dom";
 import "./App.css";
 import {
   checkBackend,
@@ -16,6 +16,9 @@ type StatCardProps = {
 
 
 
+
+import Register from "./pages/Register";
+import Login from "./pages/Login";
 function StatCard({ number, title }: StatCardProps) {
   return (
     <div className="stat-card">
@@ -310,7 +313,15 @@ function Team() {
   );
 }
 
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const token = localStorage.getItem("token");
 
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{children}</>;
+}
 
 function App() {
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -342,14 +353,18 @@ function App() {
     <BrowserRouter>
       <div className="app">
         <header className="header">
-          <div>
-            <h1>DevFlow</h1>
-            <p>Developer Productivity Platform</p>
-            <small>Backend: {backendStatus}</small>
-          </div>
+  <div>
+    <h1>DevFlow</h1>
+    <p>Developer Productivity Platform</p>
+    <small>Backend: {backendStatus}</small>
+  </div>
 
-          <div className="profile-button">SM</div>
-        </header>
+  <div className="profile-button">SM</div>
+
+  <button onClick={handleLogout}>
+    Logout
+  </button>
+</header>
 
         <nav className="navbar">
           <Link to="/dashboard">Dashboard</Link>
@@ -360,22 +375,49 @@ function App() {
 
         <Routes>
           <Route path="/" element={<Dashboard issues={issues} />} />
-          <Route path="/dashboard" element={<Dashboard issues={issues} />} />
-          <Route path="/projects" element={<Projects />} />
           <Route
-            path="/issues"
-            element={
-              <Issues
-                issues={issues}
-                setIssues={setIssues}
-              />
-            }
-          />
-          <Route path="/team" element={<Team />} />
+  path="/dashboard"
+  element={
+    <ProtectedRoute>
+      <Dashboard issues={issues} />
+    </ProtectedRoute>
+  }
+/>
+          <Route
+  path="/projects"
+  element={
+    <ProtectedRoute>
+      <Projects />
+    </ProtectedRoute>
+  }
+/>
+          <Route
+  path="/issues"
+  element={
+    <ProtectedRoute>
+      <Issues
+        issues={issues}
+        setIssues={setIssues}
+      />
+    </ProtectedRoute>
+  }
+/>
+          <Route
+  path="/team"
+  element={
+    <ProtectedRoute>
+      <Team />
+    </ProtectedRoute>
+  }
+/>
+          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Login />} />
         </Routes>
       </div>
     </BrowserRouter>
   );
 }
+
+
 
 export default App;
