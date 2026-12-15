@@ -6,6 +6,7 @@ import {
   getIssues,
   createIssue,
   updateIssue,
+  deleteIssue,
   type Issue,
 } from "./services/api";
 type StatCardProps = {
@@ -196,6 +197,18 @@ function Issues({
   }
 }
 
+async function handleDeleteIssue(id: number) {
+  try {
+    await deleteIssue(id);
+
+    setIssues(
+      issues.filter((issue) => issue.id !== id)
+    );
+  } catch (error) {
+    console.error("Failed to delete issue:", error);
+    alert("Could not delete issue. Please try again.");
+  }
+}
   return (
     <main>
       <section className="page-card">
@@ -251,6 +264,10 @@ function Issues({
                   Completed
                 </option>
               </select>
+
+              <button onClick={() => handleDeleteIssue(issue.id)}>
+  Delete
+</button>
             </div>
           ))}
         </div>
