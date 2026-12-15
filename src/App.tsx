@@ -1,19 +1,19 @@
-import { useEffect, useState } from "react";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import "./App.css";
-
+import {
+  checkBackend,
+  getIssues,
+  createIssue,
+  updateIssue,
+  type Issue,
+} from "./services/api";
 type StatCardProps = {
   number: number;
   title: string;
 };
 
-type Issue = {
-  id: number;
-  title: string;
-  status: "Todo" | "In Progress" | "Completed";
-};
+
 
 function StatCard({ number, title }: StatCardProps) {
   return (
@@ -24,7 +24,7 @@ function StatCard({ number, title }: StatCardProps) {
   );
 }
 
-function Dashboard() {
+function Dashboard({ issues }: { issues: Issue[] }) {
   const [starred, setStarred] = useState(false);
 
   useEffect(() => {
@@ -33,30 +33,7 @@ function Dashboard() {
     return () => {
       console.log("Dashboard cleanup");
     };
-  }, []);
-
-  const issues: Issue[] = [
-    {
-      id: 1,
-      title: "Fix login bug",
-      status: "Todo",
-    },
-    {
-      id: 2,
-      title: "Add search feature",
-      status: "In Progress",
-    },
-    {
-      id: 3,
-      title: "Update dashboard",
-      status: "Completed",
-    },
-    {
-      id: 4,
-      title: "Fix API error",
-      status: "Todo",
-    },
-  ];
+  }, []);  
 
   function handleStar() {
     setStarred(!starred);
@@ -125,20 +102,51 @@ function Dashboard() {
 }
 
 function Projects() {
+  const [projects, setProjects] = useState([
+    "DevFlow",
+    "Portfolio Website",
+  ]);
+
+  const [projectName, setProjectName] = useState("");
+
+  function handleAddProject() {
+    if (projectName.trim() === "") {
+      return;
+    }
+
+    setProjects([...projects, projectName]);
+    setProjectName("");
+  }
+
   return (
     <main>
       <section className="page-card">
         <h2>Projects</h2>
-        <p className="subtitle">Manage all your development projects.</p>
 
-        <div className="project-item">
-          <h3>Brain Battle</h3>
-          <p>React + TypeScript game project</p>
+        <p className="subtitle">
+          Manage your development projects.
+        </p>
+
+        <div className="issue-form">
+          <input
+            type="text"
+            value={projectName}
+            onChange={(e) => setProjectName(e.target.value)}
+            placeholder="Enter project name..."
+          />
+
+          <button onClick={handleAddProject}>
+            Add Project
+          </button>
         </div>
 
-        <div className="project-item">
-          <h3>DevFlow</h3>
-          <p>Developer productivity platform</p>
+        <div className="simple-list">
+          {projects.map((project, index) => (
+            <div className="project-item" key={index}>
+              <h3>{project}</h3>
+              <p>Active development project</p>
+            </div>
+          ))}
         </div>
       </section>
     </main>
@@ -150,37 +158,43 @@ function Issues({
   setIssues,
 }: {
   issues: Issue[];
-  setIssues: React.Dispatch<React.SetStateAction<Issue[]>>;
+  setIssues: Dispatch<SetStateAction<Issue[]>>;
 }) {
   const [title, setTitle] = useState("");
 
-  function handleAddIssue() {
-    if (title.trim() === "") {
-      return;
-    }
+  async function handleAddIssue() {
+  if (title.trim() === "") {
+    return;
+  }
 
-    const newIssue: Issue = {
-      id: issues.length + 1,
-      title: title,
-      status: "Todo",
-    };
+  try {
+    const newIssue = await createIssue(title.trim());
 
     setIssues([...issues, newIssue]);
     setTitle("");
+  } catch (error) {
+    console.error("Failed to add issue:", error);
+    alert("Could not add issue. Please try again.");
   }
+}
 
-  function handleStatusChange(
-    id: number,
-    newStatus: Issue["status"]
-  ) {
+  async function handleStatusChange(
+  id: number,
+  newStatus: Issue["status"]
+) {
+  try {
+    const updatedIssue = await updateIssue(id, newStatus);
+
     setIssues(
       issues.map((issue) =>
-        issue.id === id
-          ? { ...issue, status: newStatus }
-          : issue
+        issue.id === id ? updatedIssue : issue
       )
     );
+  } catch (error) {
+    console.error("Failed to update issue:", error);
+    alert("Could not update issue. Please try again.");
   }
+}
 
   return (
     <main>
@@ -279,14 +293,33 @@ function Team() {
   );
 }
 
-function App() {
 
-  const [issues, setIssues] = useState<Issue[]>([
-  { id: 1, title: "Fix login bug", status: "Todo" },
-  { id: 2, title: "Add search feature", status: "In Progress" },
-  { id: 3, title: "Update dashboard", status: "Completed" },
-  { id: 4, title: "Fix API error", status: "Todo" },
-]);
+
+function App() {
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [backendStatus, setBackendStatus] = useState("Connecting...");
+
+  // Check backend connection
+  useEffect(() => {
+    checkBackend()
+      .then((data) => {
+        setBackendStatus(data.message);
+      })
+      .catch(() => {
+        setBackendStatus("Backend disconnected");
+      });
+  }, []);
+
+  // Fetch issues from backend
+  useEffect(() => {
+    getIssues()
+      .then((data) => {
+        setIssues(data);
+      })
+      .catch((error) => {
+        console.error("Failed to load issues:", error);
+      });
+  }, []);
 
   return (
     <BrowserRouter>
@@ -295,6 +328,7 @@ function App() {
           <div>
             <h1>DevFlow</h1>
             <p>Developer Productivity Platform</p>
+            <small>Backend: {backendStatus}</small>
           </div>
 
           <div className="profile-button">SM</div>
@@ -308,21 +342,18 @@ function App() {
         </nav>
 
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route
-  path="/dashboard"
-  element={<Dashboard issues={issues} />}
-/>
+          <Route path="/" element={<Dashboard issues={issues} />} />
+          <Route path="/dashboard" element={<Dashboard issues={issues} />} />
           <Route path="/projects" element={<Projects />} />
           <Route
-  path="/issues"
-  element={
-    <Issues
-      issues={issues}
-      setIssues={setIssues}
-    />
-  }
-/>
+            path="/issues"
+            element={
+              <Issues
+                issues={issues}
+                setIssues={setIssues}
+              />
+            }
+          />
           <Route path="/team" element={<Team />} />
         </Routes>
       </div>
